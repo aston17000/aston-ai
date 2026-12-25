@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050914">
+<title>ASTON AI</title>
+
+<style>
+* { box-sizing:border-box; }
+
+body {
+    margin:0;
+    background:#050914;
+    color:white;
+    font-family:Arial,sans-serif;
+}
+
+header {
+    padding:20px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:1px solid #12345b;
+}
+
+.logo {
+    font-size:25px;
+    font-weight:bold;
+    letter-spacing:5px;
+    color:#38aaff;
+}
+
+.status {
+    color:#36e6a1;
+    font-size:12px;
+}
+
+main {
+    max-width:700px;
+    margin:auto;
+    padding:20px;
+}
+
+.core {
+    width:125px;
+    height:125px;
+    border:3px solid #168cff;
+    border-radius:50%;
+    margin:35px auto;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-shadow:0 0 30px #087bff, inset 0 0 25px #087bff;
+    animation:pulse 3s infinite;
+}
+
+.core span {
+    font-size:30px;
+    font-weight:bold;
+    color:#55caff;
+}
+
+@keyframes pulse {
+    50% { box-shadow:0 0 55px #168cff, inset 0 0 40px #168cff; }
+}
+
+h1 {
+    text-align:center;
+    letter-spacing:3px;
+}
+
+.subtitle {
+    text-align:center;
+    color:#8ba9c9;
+}
+
+.panel {
+    background:#0b1425;
+    border:1px solid #18365c;
+    border-radius:15px;
+    padding:18px;
+    margin:18px 0;
+}
+
+#chat {
+    height:250px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+}
+
+.message {
+    padding:12px;
+    border-radius:12px;
+    max-width:90%;
+    line-height:1.5;
+}
+
+.bot {
+    background:#102b4b;
+    align-self:flex-start;
+}
+
+.user {
+    background:#075b9e;
+    align-self:flex-end;
+}
+
+.inputrow {
+    display:flex;
+    gap:8px;
+    margin-top:12px;
+}
+
+input {
+    min-width:0;
+    flex:1;
+    background:#101e33;
+    border:1px solid #24517c;
+    color:white;
+    padding:13px;
+    border-radius:9px;
+}
+
+button {
+    background:#087ee0;
+    color:white;
+    border:0;
+    padding:12px 15px;
+    border-radius:9px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+button:active { opacity:.7; }
+
+.tools {
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:12px;
+}
+
+.tool {
+    text-align:center;
+    padding:17px 8px;
+    background:#101e33;
+    border:1px solid #183d64;
+    border-radius:12px;
+    color:#72c7ff;
+    text-decoration:none;
+}
+
+.taskrow {
+    display:flex;
+    gap:8px;
+}
+
+#tasks {
+    padding-left:20px;
+    line-height:2.2;
+}
+
+footer {
+    text-align:center;
+    color:#58728e;
+    padding:25px;
+    font-size:12px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">ASTON</div>
+    <div class="status">● SYSTEM ONLINE</div>
+</header>
+
+<main>
+
+<div class="core"><span>A</span></div>
+
+<h1>ASTON AI</h1>
+<p class="subtitle" id="greeting">Your personal AI assistant.</p>
+
+<div class="panel">
+    <h3>💬 Talk to ASTON</h3>
+    <div id="chat">
+        <div class="message bot">
+            Hello. I'm ASTON, your personal assistant.
+            What can I do for you?
+        </div>
+    </div>
+
+    <div class="inputrow">
+        <input id="input" placeholder="Message ASTON..."
+        onkeydown="if(event.key==='Enter')sendMessage()">
+        <button onclick="sendMessage()">SEND</button>
+        <button onclick="listen()">🎤</button>
+    </div>
+</div>
+
+<div class="panel">
+    <h3>⚡ Quick Access</h3>
+    <div class="tools">
+        <a class="tool" href="https://weather.gov">🌤 Weather</a>
+        <a class="tool" href="https://finance.yahoo.com">📈 Stocks</a>
+        <a class="tool" href="https://calendar.google.com">📅 Calendar</a>
+        <a class="tool" href="https://mail.google.com">✉️ Email</a>
+    </div>
+</div>
+
+<div class="panel">
+    <h3>📋 My Tasks</h3>
+    <div class="taskrow">
+        <input id="taskInput" placeholder="Add a task...">
+        <button onclick="addTask()">ADD</button>
+    </div>
+    <ul id="tasks"></ul>
+</div>
+
+</main>
+
+<footer>
+    ASTON AI • PERSONAL ASSISTANT
+</footer>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+
+let history = JSON.parse(localStorage.getItem("astonHistory") || "[]");
+let tasks = JSON.parse(localStorage.getItem("astonTasks") || "[]");
+
+function save() {
+    localStorage.setItem("astonHistory",JSON.stringify(history));
+    localStorage.setItem("astonTasks",JSON.stringify(tasks));
+}
+
+function addMessage(text,type) {
+    const div = document.createElement("div");
+    div.className = "message " + type;
+    div.textContent = text;
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function sendMessage() {
+    const text = input.value.trim();
+    if(!text) return;
+
+    addMessage(text,"user");
+    history.push({text,type:"user"});
+    input.value = "";
+
+    const reply = respond(text);
+
+    setTimeout(() => {
+        addMessage(reply,"bot");
+        history.push({text:reply,type:"bot"});
+        save();
+    },500);
+
+    save();
+}
+
+function respond(text) {
+    const t = text.toLowerCase();
+
+    if(t.includes("hello") || t.includes("hi"))
+        return "Hello. ASTON is online and ready to help.";
+
+    if(t.includes("your name"))
+        return "My name is ASTON. I'm your personal assistant.";
+
+    if(t.includes("time"))
+        return "The current time is " + new Date().toLocaleTimeString();
+
+    if(t.includes("date"))
+        return "Today is " + new Date().toLocaleDateString();
+
+    if(t.includes("task"))
+        return "You can add tasks using the My Tasks section below.";
+
+    if(t.includes("weather"))
+        return "You can check weather using the Weather shortcut.";
+
+    if(t.includes("stock"))
+        return "You can check the stock market using the Stocks shortcut.";
+
+    if(t.includes("who are you"))
+        return "I'm ASTON: confident, loyal, professional, witty and ready to assist.";
+
+    return "I'm currently running in starter mode. My chat is working, but I still need to be connected to a real AI service to answer general questions intelligently.";
+}
+
+function listen() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if(!SpeechRecognition) {
+        alert("Voice recognition is not supported in this browser.");
+        return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.start();
+
+    recognition.onresult = function(event) {
+        input.value = event.results[0][0].transcript;
+        sendMessage();
+    };
+}
+
+function addTask() {
+    const field = document.getElementById("taskInput");
+    const value = field.value.trim();
+
+    if(!value) return;
+
+    tasks.push(value);
+    field.value = "";
+    save();
+    renderTasks();
+}
+
+function renderTasks() {
+    const list = document.getElementById("tasks");
+    list.innerHTML = "";
+
+    tasks.forEach((task,index) => {
+        const li = document.createElement("li");
+        li.textContent = task + " ";
+
+        const button = document.createElement("button");
+        button.textContent = "✓";
+        button.onclick = () => {
+            tasks.splice(index,1);
+            save();
+            renderTasks();
+        };
+
+        li.appendChild(button);
+        list.appendChild(li);
+    });
+}
+
+const hour = new Date().getHours();
+
+document.getElementById("greeting").textContent =
+    hour < 12 ? "Good morning. ASTON systems are online." :
+    hour < 18 ? "Good afternoon. ASTON systems are online." :
+    "Good evening. ASTON systems are online.";
+
+history.forEach(item => addMessage(item.text,item.type));
+renderTasks();
+</script>
+
+</body>
+</html>
