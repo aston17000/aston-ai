@@ -436,9 +436,8 @@ renderTasks();
   <p id="inviteStatus"></p>
 </div>
 
-<script type="module">
+<script>
 const box = document.getElementById("inviteBox");
-const form = document.getElementById("inviteForm");
 const status = document.getElementById("inviteStatus");
 
 const params = new URLSearchParams(
@@ -449,47 +448,10 @@ const token = params.get("invite_token");
 
 if (token) {
   box.style.display = "block";
-
-  try {
-    const identity = await import(
-      "https://esm.sh/@netlify/identity"
-    );
-
-    await identity.handleAuthCallback();
-
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-
-      const password =
-        document.getElementById("newPassword").value;
-
-      const confirm =
-        document.getElementById("confirmPassword").value;
-
-      if (password !== confirm) {
-        status.textContent = "Passwords do not match.";
-        return;
-      }
-
-      try {
-        status.textContent = "Creating account...";
-
-        await identity.acceptInvite(token, password);
-
-        status.textContent = "Account created successfully!";
-
-        window.location.hash = "";
-        window.location.reload();
-
-      } catch (error) {
-        status.textContent = error.message;
-      }
-    });
-
-  } catch (error) {
-    status.textContent =
-      "Login setup error: " + error.message;
-  }
+  status.textContent =
+    "Invitation detected. ASTON is ready for password setup.";
+} else {
+  status.textContent = "No invitation token detected.";
 }
 </script>
 </body>
