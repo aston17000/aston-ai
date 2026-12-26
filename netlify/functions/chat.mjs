@@ -4,34 +4,50 @@ export default async (req) => {
   }
 
   try {
-    const { message } = await req.json();
-
-    if (!message) {
-      return new Response(
-        JSON.stringify({ error: "No message was provided." }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" }
-        }
-      );
-    }
-
+    const { message, history = [] } = await req.json();
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({
-          error: "Gemini API key is missing. Check Netlify environment variables."
-        }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" }
-        }
-      );
+      throw new Error("Gemini API key is missing.");
+    }
+
+    // Convert ASTON's saved conversation into Gemini's format.
+    let contents = history
+      .filter(item => item && item.text && 
+        (item.type === "user" || item.type === "bot"))
+      .slice(-20)
+      .map(item => ({
+        role: item.type === "bot" ? "model" : "user",
+        parts: [{ text: String(item.text).slice(0, 4000) }]
+      }));
+
+    // Remove any leading assistant messages.
+    while (contents.length && contents[0].role !== "user") {
+      contents.shift();
+    }
+
+    // Merge consecutive messages with the same role.
+    const merged = [];
+
+    for (const item of contents) {
+      const previous = merged[merged.length - 1];
+
+      if (previous && previous.role === item.role) {
+        previous.parts[0].text += "\n" + item.parts[0].text;
+      } else {
+        merged.push(item);
+      }
+    }
+
+    if (!merged.length) {
+      merged.push({
+        role: "user",
+        parts: [{ text: String(message || "") }]
+      });
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(() => controller.abort(), 22000);
 
     let response;
 
@@ -47,13 +63,19 @@ export default async (req) => {
           body: JSON.stringify({
             systemInstruction: {
               parts: [{
-                text: "Your name is ASTON. You are a personal AI assistant inspired by JARVIS. You are intelligent, confident, loyal, witty, professional, proactive and honest. Speak naturally and clearly. Never pretend to complete actions you cannot perform."
+                text: `Your name is ASTON. You are a personal AI assistant inspired by JARVIS.
+
+You are intelligent, confident, loyal, witty, professional and proactive.
+
+Remember the conversation provided to you. Use previous messages to understand the user and maintain context.
+
+Never pretend to complete actions you cannot perform.`
               }]
             },
-            contents: [{
-              role: "user",
-              parts: [{ text: String(message) }]
-            }]
+            contents: merged,
+            generationConfig: {
+              maxOutputTokens: 700
+            }
           }),
           signal: controller.signal
         }
@@ -65,45 +87,32 @@ export default async (req) => {
     const data = await response.json();
 
     if (!response.ok) {
-      return new Response(
-        JSON.stringify({
-          error: data.error?.message || "Gemini API error.",
-          status: response.status
-        }),
-        {
-          status: 502,
-          headers: { "Content-Type": "application/json" }
-        }
+      throw new Error(
+        data.error?.message || "Gemini API request failed."
       );
     }
 
-    const answer = data.candidates?.[0]?.content?.parts
+    const reply = data.candidates?.[0]?.content?.parts
       ?.map(part => part.text || "")
       .join("");
 
-    if (!answer) {
+    if (!reply) {
       throw new Error("Gemini returned an empty response.");
     }
 
-    return new Response(
-      JSON.stringify({ reply: answer }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" }
-      }
-    );
+    return new Response(JSON.stringify({ reply }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
 
   } catch (error) {
-    const message = error.name === "AbortError"
-      ? "Gemini took too long to respond. Please try again."
-      : error.message;
-
-    return new Response(
-      JSON.stringify({ error: message }),
-      {
-        status: 500,
-        headers: { "Content-Type": "application/json" }
-      }
-    );
+    return new Response(JSON.stringify({
+      error: error.name === "AbortError"
+        ? "ASTON timed out. Please try again."
+        : error.message
+    }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" }
+    });
   }
 };
