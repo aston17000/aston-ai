@@ -247,23 +247,49 @@ function addMessage(text,type) {
     chat.scrollTop = chat.scrollHeight;
 }
 
-function sendMessage() {
+async function sendMessage() {
     const text = input.value.trim();
-    if(!text) return;
+    if (!text) return;
 
-    addMessage(text,"user");
-    history.push({text,type:"user"});
+    addMessage(text, "user");
+    history.push({text, type: "user"});
     input.value = "";
-
-    const reply = respond(text);
-
-    setTimeout(() => {
-        addMessage(reply,"bot");
-        history.push({text:reply,type:"bot"});
-        save();
-    },500);
-
     save();
+
+    const loading = document.createElement("div");
+    loading.className = "message bot";
+    loading.textContent = "ASTON is thinking...";
+    chat.appendChild(loading);
+
+    try {
+        const response = await fetch("/.netlify/functions/chat", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({message: text})
+        });
+
+        const data = await response.json();
+        loading.remove();
+
+        if (!response.ok) {
+            throw new Error(data.error || "AI connection failed.");
+        }
+
+        addMessage(data.reply, "bot");
+        history.push({text: data.reply, type: "bot"});
+        save();
+
+        if (window.speechSynthesis) {
+            const speech = new SpeechSynthesisUtterance(data.reply);
+            speechSynthesis.speak(speech);
+        }
+
+    } catch (error) {
+        loading.remove();
+        addMessage("I couldn't connect to my AI brain: " + error.message, "bot");
+    }
 }
 
 function respond(text) {
