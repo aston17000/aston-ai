@@ -1,49 +1,409 @@
-async function sendMessage() {
-    const text = input.value.trim();
-    if (!text) return;
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050b18">
+<title>ASTON AI</title>
 
-    addMessage(text, "user");
-    history.push({text, type: "user"});
-    input.value = "";
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, #102b50, #050914 65%);
+  color: white;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+}
+
+header {
+  padding: 22px;
+  display: flex;
+  justify-content: space-between;
+  letter-spacing: 3px;
+  font-weight: bold;
+}
+
+.status {
+  color: #39e6a0;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.container {
+  max-width: 700px;
+  margin: auto;
+  padding: 15px;
+}
+
+h1 {
+  text-align: center;
+  letter-spacing: 5px;
+  font-size: 30px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #91b9df;
+}
+
+.core {
+  width: 115px;
+  height: 115px;
+  margin: 25px auto;
+  border: 2px solid #38bdf8;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #38bdf8;
+  font-size: 35px;
+  box-shadow: 0 0 30px #0284c7;
+  animation: pulse 3s infinite;
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 55px #0ea5e9;
+  }
+}
+
+.panel {
+  background: #101c30;
+  border: 1px solid #294563;
+  border-radius: 15px;
+  overflow: hidden;
+  margin-top: 20px;
+}
+
+.chat {
+  height: 350px;
+  overflow-y: auto;
+  padding: 15px;
+}
+
+.message {
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 12px;
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.bot {
+  background: #1b304b;
+}
+
+.user {
+  background: #075985;
+  margin-left: auto;
+}
+
+.composer {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #294563;
+}
+
+input {
+  min-width: 0;
+  flex: 1;
+  padding: 13px;
+  border-radius: 10px;
+  border: 1px solid #315475;
+  background: #071323;
+  color: white;
+  font-size: 16px;
+}
+
+button {
+  background: #0284c7;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 12px;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.controls button {
+  background: #172b45;
+  border: 1px solid #315475;
+}
+
+.tasks {
+  padding: 15px;
+}
+
+.task {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+  border-bottom: 1px solid #294563;
+  gap: 10px;
+}
+
+.small {
+  color: #8ba6c7;
+  font-size: 12px;
+  text-align: center;
+  margin: 20px 0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <span>ASTON</span>
+  <span class="status">● ONLINE</span>
+</header>
+
+<div class="container">
+
+<div class="core">A</div>
+
+<h1>ASTON AI</h1>
+<p class="subtitle">Your personal AI assistant</p>
+
+<div class="panel">
+  <div class="chat" id="chat">
+    <div class="message bot">
+      Good evening. ASTON systems are online. What can I do for you?
+    </div>
+  </div>
+
+  <form class="composer" id="chatForm">
+    <input id="input" placeholder="Message ASTON..." autocomplete="off">
+    <button id="sendButton" type="submit">Send</button>
+  </form>
+</div>
+
+<div class="controls">
+  <button id="voiceButton">🎙 Voice</button>
+  <button id="stopButton">Stop speaking</button>
+  <button id="clearButton">Clear chat</button>
+</div>
+
+<div class="panel tasks">
+  <h3>My Tasks</h3>
+
+  <form id="taskForm" class="composer">
+    <input id="taskInput" placeholder="Add a task...">
+    <button type="submit">Add</button>
+  </form>
+
+  <div id="taskList"></div>
+</div>
+
+<p class="small">
+  ASTON AI PERSONAL ASSISTANT
+</p>
+
+</div>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("input");
+const sendButton = document.getElementById("sendButton");
+
+let history = [];
+let tasks = [];
+
+try {
+  history = JSON.parse(localStorage.getItem("aston_history") || "[]");
+  tasks = JSON.parse(localStorage.getItem("aston_tasks") || "[]");
+} catch (error) {
+  history = [];
+  tasks = [];
+}
+
+function save() {
+  localStorage.setItem("aston_history", JSON.stringify(history));
+}
+
+function addMessage(text, type) {
+  const message = document.createElement("div");
+  message.className = "message " + type;
+  message.textContent = text;
+  chat.appendChild(message);
+  chat.scrollTop = chat.scrollHeight;
+  return message;
+}
+
+function renderHistory() {
+  chat.innerHTML = "";
+
+  if (history.length === 0) {
+    addMessage(
+      "Good evening. ASTON systems are online. What can I do for you?",
+      "bot"
+    );
+    return;
+  }
+
+  history.forEach(message => {
+    addMessage(message.text, message.type);
+  });
+}
+
+renderHistory();
+
+async function sendMessage() {
+  const text = input.value.trim();
+
+  if (!text || sendButton.disabled) return;
+
+  history.push({text, type: "user"});
+  addMessage(text, "user");
+  input.value = "";
+  save();
+
+  const loading = addMessage("ASTON is thinking...", "bot");
+  sendButton.disabled = true;
+
+  try {
+    const response = await fetch("/.netlify/functions/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({message: text})
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI connection failed.");
+    }
+
+    if (!data.reply) {
+      throw new Error("ASTON received an empty response.");
+    }
+
+    loading.remove();
+
+    history.push({text: data.reply, type: "bot"});
+    addMessage(data.reply, "bot");
     save();
 
-    const loading = document.createElement("div");
-    loading.className = "message bot";
-    loading.textContent = "ASTON is thinking...";
-    chat.appendChild(loading);
-
-    try {
-        const response = await fetch("/.netlify/functions/chat", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({message: text})
-        });
-
-        const data = await response.json();
-        loading.remove();
-
-        if (!response.ok) {
-            throw new Error(data.error || "Gemini connection failed.");
-        }
-
-        addMessage(data.reply, "bot");
-        history.push({text: data.reply, type: "bot"});
-        save();
-
-        // Voice is separate so voice errors don't look like AI errors.
-        try {
-            if ("speechSynthesis" in window) {
-                const speech = new SpeechSynthesisUtterance(data.reply);
-                window.speechSynthesis.speak(speech);
-            }
-        } catch (voiceError) {
-            console.log("Voice unavailable:", voiceError);
-        }
-
-    } catch (error) {
-        loading.remove();
-        addMessage("Connection error: " + error.message, "bot");
+    if ("speechSynthesis" in window) {
+      const speech = new SpeechSynthesisUtterance(data.reply);
+      window.speechSynthesis.speak(speech);
     }
+
+  } catch (error) {
+    loading.textContent = "Connection error: " + error.message;
+  }
+
+  sendButton.disabled = false;
+  input.focus();
 }
+
+document.getElementById("chatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  sendMessage();
+});
+
+document.getElementById("clearButton").onclick = () => {
+  if (!confirm("Clear your chat history?")) return;
+
+  history = [];
+  save();
+  renderHistory();
+};
+
+document.getElementById("stopButton").onclick = () => {
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+};
+
+document.getElementById("voiceButton").onclick = () => {
+  const Recognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!Recognition) {
+    addMessage("Voice input is unavailable in this browser.", "bot");
+    return;
+  }
+
+  const recognition = new Recognition();
+
+  recognition.lang = "en-US";
+
+  recognition.onresult = event => {
+    input.value = event.results[0][0].transcript;
+    sendMessage();
+  };
+
+  recognition.onerror = () => {
+    addMessage("I couldn't hear you. Please try again.", "bot");
+  };
+
+  recognition.start();
+};
+
+function renderTasks() {
+  const list = document.getElementById("taskList");
+  list.innerHTML = "";
+
+  tasks.forEach((task, index) => {
+    const row = document.createElement("div");
+    row.className = "task";
+
+    const name = document.createElement("span");
+    name.textContent = task;
+
+    const done = document.createElement("button");
+    done.textContent = "Done";
+
+    done.onclick = () => {
+      tasks.splice(index, 1);
+      localStorage.setItem("aston_tasks", JSON.stringify(tasks));
+      renderTasks();
+    };
+
+    row.append(name, done);
+    list.appendChild(row);
+  });
+}
+
+document.getElementById("taskForm").onsubmit = event => {
+  event.preventDefault();
+
+  const taskInput = document.getElementById("taskInput");
+  const task = taskInput.value.trim();
+
+  if (!task) return;
+
+  tasks.push(task);
+
+  localStorage.setItem("aston_tasks", JSON.stringify(tasks));
+
+  taskInput.value = "";
+  renderTasks();
+};
+
+renderTasks();
+</script>
+
+</body>
+</html>
