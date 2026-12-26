@@ -437,55 +437,60 @@ renderTasks();
 </div>
 
 <script type="module">
-import {
-  handleAuthCallback,
-  acceptInvite
-} from "https://esm.sh/@netlify/identity";
-
 const box = document.getElementById("inviteBox");
 const form = document.getElementById("inviteForm");
 const status = document.getElementById("inviteStatus");
 
-let inviteToken = null;
+const params = new URLSearchParams(
+  window.location.hash.substring(1)
+);
 
-try {
-  const result = await handleAuthCallback();
+const token = params.get("invite_token");
 
-  if (result?.type === "invite" && result.token) {
-    inviteToken = result.token;
-    box.style.display = "block";
-  }
-} catch (error) {
-  status.textContent = "Invitation error: " + error.message;
-}
-
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  const password = document.getElementById("newPassword").value;
-  const confirm = document.getElementById("confirmPassword").value;
-
-  if (password !== confirm) {
-    status.textContent = "Passwords do not match.";
-    return;
-  }
+if (token) {
+  box.style.display = "block";
 
   try {
-    status.textContent = "Creating your account...";
+    const identity = await import(
+      "https://esm.sh/@netlify/identity"
+    );
 
-    await acceptInvite(inviteToken, password);
+    await identity.handleAuthCallback();
 
-    status.textContent = "Account created! Welcome to ASTON.";
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
 
-    setTimeout(() => {
-      window.location.hash = "";
-      window.location.reload();
-    }, 1500);
+      const password =
+        document.getElementById("newPassword").value;
+
+      const confirm =
+        document.getElementById("confirmPassword").value;
+
+      if (password !== confirm) {
+        status.textContent = "Passwords do not match.";
+        return;
+      }
+
+      try {
+        status.textContent = "Creating account...";
+
+        await identity.acceptInvite(token, password);
+
+        status.textContent = "Account created successfully!";
+
+        window.location.hash = "";
+        window.location.reload();
+
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    });
 
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent =
+      "Login setup error: " + error.message;
   }
-});
+}
 </script>
 </body>
 </html>
