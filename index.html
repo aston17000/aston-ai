@@ -409,6 +409,83 @@ document.getElementById("taskForm").onsubmit = event => {
 
 renderTasks();
 </script>
+<div id="inviteBox" style="display:none; padding:25px; text-align:center;">
+  <h2>Welcome to ASTON</h2>
+  <p>Create your private password.</p>
 
+  <form id="inviteForm">
+    <input
+      id="newPassword"
+      type="password"
+      placeholder="Create password"
+      minlength="8"
+      required
+    >
+
+    <input
+      id="confirmPassword"
+      type="password"
+      placeholder="Confirm password"
+      minlength="8"
+      required
+    >
+
+    <button type="submit">Create Account</button>
+  </form>
+
+  <p id="inviteStatus"></p>
+</div>
+
+<script type="module">
+import {
+  handleAuthCallback,
+  acceptInvite
+} from "https://esm.sh/@netlify/identity";
+
+const box = document.getElementById("inviteBox");
+const form = document.getElementById("inviteForm");
+const status = document.getElementById("inviteStatus");
+
+let inviteToken = null;
+
+try {
+  const result = await handleAuthCallback();
+
+  if (result?.type === "invite" && result.token) {
+    inviteToken = result.token;
+    box.style.display = "block";
+  }
+} catch (error) {
+  status.textContent = "Invitation error: " + error.message;
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const password = document.getElementById("newPassword").value;
+  const confirm = document.getElementById("confirmPassword").value;
+
+  if (password !== confirm) {
+    status.textContent = "Passwords do not match.";
+    return;
+  }
+
+  try {
+    status.textContent = "Creating your account...";
+
+    await acceptInvite(inviteToken, password);
+
+    status.textContent = "Account created! Welcome to ASTON.";
+
+    setTimeout(() => {
+      window.location.hash = "";
+      window.location.reload();
+    }, 1500);
+
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+</script>
 </body>
 </html>
