@@ -284,7 +284,10 @@ async function sendMessage() {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({message: text})
+      body: JSON.stringify({
+        message: text,
+        history: history.slice(-20)
+      })
     });
 
     const data = await response.json();
@@ -310,8 +313,10 @@ async function sendMessage() {
 
   } catch (error) {
     loading.textContent = "Connection error: " + error.message;
+  } finally {
+    sendButton.disabled = false;
   }
-
+}
   sendButton.disabled = false;
   input.focus();
 }
